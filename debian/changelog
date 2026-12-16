@@ -1,0 +1,22 @@
+libkrun (1.19.8-0ubuntu1) tenacious; urgency=medium
+
+  * New upstream release 1.19.8.
+  * Vendor Rust dependencies in debian/rust-vendor following the
+    cloud-hypervisor Ubuntu packaging methodology so libkrun builds cleanly
+    offline without depending on unvendored librust-* packages.
+  * Build with init-blob, blk, net, and TIMESYNC=1 enabled for OCI microVM
+    workloads; omit GPU/audio/input features.
+  * Add explicit runtime Depends on libkrunfw5 to libkrun1 since libkrun
+    loads libkrunfw.so.5 via dlopen().
+  * Install shared library and pkg-config metadata into multiarch paths
+    (/usr/lib/<triplet>).
+  * Add autopkgtest smoke test verifying header, pkg-config, symbol linking,
+    and context creation (when /dev/kvm is available).
+
+ -- Gauthier Jolly <gauthier.jolly@canonical.com>  Wed, 16 Dec 2026 17:35:00 +0100
+
+libkrun (1.19.4-1) unstable; urgency=medium
+
+  * Initial Package (Closes: #1142384)
+
+ -- Ben Westover <bjw@debian.org>  Thu, 06 Aug 2026 17:36:16 -0400

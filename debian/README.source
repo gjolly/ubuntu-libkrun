@@ -1,0 +1,42 @@
+Vendored Rust dependencies
+==========================
+
+libkrun's Rust dependencies are shipped in debian/rust-vendor as part of the
+Debian tarball, following the cloud-hypervisor Ubuntu packaging methodology.
+Package builds use these sources offline, without fetching crates or modifying
+the upstream orig tarball.
+
+Regenerating vendored dependencies
+----------------------------------
+
+From the packaged source tree at the desired upstream release, with
+cargo-vendor-filterer and Python 3 installed and network access available:
+
+    debian/rules vendor
+
+This replaces debian/rust-vendor and removes .cargo/config.toml before
+fetching dependencies. The package build recreates .cargo/config.toml from
+debian/cargo-config.toml.
+
+Vendoring retains normal and build dependencies of libkrun (with features
+init-blob, blk, net) for the Linux GNU targets corresponding to amd64, arm64,
+and riscv64. The helper debian/vendor-dependencies.py merges per-target
+selections to work around multi-platform dependency-kind filtering in
+cargo-vendor-filterer 0.5.18, retaining resolution stubs for unused crates.
+
+Bundled C library sources (zstd-sys/zstd, bzip2-sys/bzip2-*, libz-sys/src) are
+excluded at vendoring time so the package builds against the archive's
+libzstd-dev and libbz2-dev via pkg-config.
+
+The guest init binary (src/init_blob/init/init.c and dhcp.c) is compiled from
+source during the package build by src/init_blob/build.rs using the archive C
+compiler with -O2 -static -D__TIMESYNC__.
+
+Generating debian/copyright
+---------------------------
+
+After regenerating debian/rust-vendor, regenerate debian/copyright with:
+
+    debian/gen-copyright.py > debian/copyright
+
+Review the resulting diff and check with `lrc --spdx` if available.

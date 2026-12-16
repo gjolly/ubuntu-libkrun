@@ -1,0 +1,3 @@
+# cargo vendor-filterer rewrites Cargo.toml and keeps the original file as
+# Cargo.toml.orig. Lintian misidentifies these as patch failure files.
+libkrun source: debian-adds-patch-failure-file [debian/rust-vendor/*/Cargo.toml.orig]

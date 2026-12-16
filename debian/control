@@ -1,0 +1,48 @@
+Source: libkrun
+Section: libs
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+XSBC-Original-Maintainer: Debian Rust Maintainers <pkg-rust-maintainers@alioth-lists.debian.net>
+Homepage: https://github.com/libkrun/libkrun
+Standards-Version: 4.7.3
+Build-Depends:
+ debhelper-compat (= 13),
+ cargo,
+ rustc,
+ libbz2-dev,
+ libkrunfw-dev,
+ libzstd-dev,
+ pkgconf,
+Rules-Requires-Root: no
+
+Package: libkrun1
+Architecture: amd64 arm64 riscv64
+Multi-Arch: same
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+ libkrunfw5,
+Description: Library for virtualization-based process isolation - runtime
+ libkrun is a dynamic library that allows programs to easily acquire the
+ ability to run processes in a partially isolated environment using KVM
+ virtualization on Linux.
+ .
+ It integrates a VMM (Virtual Machine Monitor) with the minimum amount of
+ emulated devices required for its purpose, abstracting most of the
+ complexity of virtual machine management behind a simple C API.
+ .
+ This package contains the runtime shared library.
+
+Package: libkrun-dev
+Architecture: amd64 arm64 riscv64
+Multi-Arch: same
+Section: libdevel
+Depends:
+ ${misc:Depends},
+ libkrun1 (= ${binary:Version}),
+Description: Library for virtualization-based process isolation - development files
+ libkrun is a dynamic library that allows programs to easily acquire the
+ ability to run processes in a partially isolated environment using KVM
+ virtualization on Linux.
+ .
+ This package contains the header files, pkg-config metadata, and linker
+ symlink needed to build applications against libkrun.

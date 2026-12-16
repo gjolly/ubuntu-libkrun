@@ -1,0 +1,3 @@
+Tests: smoke
+Depends: build-essential, libkrun-dev, pkgconf
+Restrictions: allow-stderr

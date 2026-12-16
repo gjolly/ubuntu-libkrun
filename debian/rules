@@ -1,0 +1,109 @@
+#!/usr/bin/make -f
+
+export DH_VERBOSE = 1
+export CARGO_HOME = $(CURDIR)/debian/cargo_home
+# Use system libzstd and libbz2 via pkg-config instead of compiling bundled C
+# sources from zstd-sys / bzip2-sys.
+export ZSTD_SYS_USE_PKG_CONFIG = 1
+export TIMESYNC = 1
+export CARGO_PROFILE_RELEASE_DEBUG = line-tables-only
+
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/pkg-info.mk
+
+ABI_VERSION := 1
+FULL_VERSION := $(DEB_VERSION_UPSTREAM)
+LIBDIR := lib/$(DEB_HOST_MULTIARCH)
+
+export RUSTFLAGS = --remap-path-prefix=$(CURDIR)=/usr/src/libkrun-$(FULL_VERSION)
+
+CARGO_FEATURE_LIST := init-blob,blk,net
+CARGO_FEATURES := --no-default-features --features $(CARGO_FEATURE_LIST)
+CARGO_VENDOR_DIR := debian/rust-vendor
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	mkdir -p $(CARGO_HOME)
+	mkdir -p .cargo
+	if [ -f .cargo/config.toml ] && [ ! -f debian/cargo-config.orig ]; then \
+		cp .cargo/config.toml debian/cargo-config.orig; \
+	fi
+	cp debian/cargo-config.toml .cargo/config.toml
+
+override_dh_auto_build:
+	cargo build --release --offline $(CARGO_FEATURES) --package libkrun
+	sed -e 's|@prefix@|/usr|' \
+	    -e 's|@libdir@|/usr/$(LIBDIR)|' \
+	    -e 's|@includedir@|/usr/include|' \
+	    -e 's|@PACKAGE_NAME@|libkrun|' \
+	    -e 's|@PACKAGE_VERSION@|$(FULL_VERSION)|' \
+	    libkrun.pc.in > libkrun.pc
+
+# Upstream integration tests require /dev/kvm and network access.
+override_dh_auto_test:
+
+override_dh_auto_install:
+	install -D -m 0755 target/release/libkrun.so \
+		debian/tmp/usr/$(LIBDIR)/libkrun.so.$(FULL_VERSION)
+	ln -sf libkrun.so.$(FULL_VERSION) \
+		debian/tmp/usr/$(LIBDIR)/libkrun.so.$(ABI_VERSION)
+	ln -sf libkrun.so.$(ABI_VERSION) \
+		debian/tmp/usr/$(LIBDIR)/libkrun.so
+	install -D -m 0644 include/libkrun.h \
+		debian/tmp/usr/include/libkrun.h
+	install -D -m 0644 libkrun.pc \
+		debian/tmp/usr/$(LIBDIR)/pkgconfig/libkrun.pc
+
+override_dh_auto_clean:
+	cargo clean 2>/dev/null || true
+	if [ -f debian/cargo-config.orig ]; then \
+		mv debian/cargo-config.orig .cargo/config.toml; \
+	fi
+	rm -rf $(CARGO_HOME) libkrun.pc
+
+# dh_clean removes *.orig files (treating them as patch artifacts), but
+# vendored crates ship Cargo.toml.orig and cargo verifies checksums for
+# every file listed in .cargo-checksum.json. Exclude rust-vendor/ from the
+# cleanup so those files survive into the build.
+override_dh_clean:
+	dh_clean -Xrust-vendor
+
+override_dh_dwz:
+
+# Regenerate debian/rust-vendor from crates.io for all supported Linux targets.
+# Remove .cargo/config.toml first so cargo does not resolve against the existing
+# vendor directory while regenerating it.
+vendor:
+	if [ -f .cargo/config.toml ] && [ ! -f debian/cargo-config.orig ]; then \
+		cp .cargo/config.toml debian/cargo-config.orig; \
+	fi
+	rm -rf .cargo/config.toml $(CARGO_VENDOR_DIR)
+	python3 debian/vendor-dependencies.py \
+		--output $(CARGO_VENDOR_DIR) \
+		--target-features=x86_64-unknown-linux-gnu=$(CARGO_FEATURE_LIST) \
+		--target-features=aarch64-unknown-linux-gnu=$(CARGO_FEATURE_LIST) \
+		--target-features=riscv64gc-unknown-linux-gnu=$(CARGO_FEATURE_LIST) \
+		--exclude-crate-path='*#tests' \
+		--exclude-crate-path='linux-loader#src/loader/**/*.bin' \
+		--exclude-crate-path='*#**/*.png' \
+		--exclude-crate-path='*#**/*.jpg' \
+		--exclude-crate-path='*#**/*.dtb' \
+		--exclude-crate-path='flate2#examples' \
+		--exclude-crate-path='vcpkg#test-data' \
+		--exclude-crate-path='zlib-rs#src/deflate/test-data' \
+		--exclude-crate-path='*#.gitmodules' \
+		--exclude-crate-path='*#.gitignore' \
+		--exclude-crate-path='*#.gitattributes' \
+		--exclude-crate-path='*#.mailmap' \
+		--exclude-crate-path='zstd-sys#zstd' \
+		--exclude-crate-path='bzip2-sys#bzip2-*' \
+		--exclude-crate-path='libz-sys#src'
+	if [ -f debian/cargo-config.orig ]; then \
+		mv debian/cargo-config.orig .cargo/config.toml; \
+	fi
+	rm -rf $(CARGO_HOME)
+	@echo "Regenerated ./debian/rust-vendor"
+
+.PHONY: vendor

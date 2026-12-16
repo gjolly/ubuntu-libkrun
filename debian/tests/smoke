@@ -1,0 +1,53 @@
+#!/bin/sh
+# Smoke test for libkrun-dev and libkrun1: verify pkg-config metadata,
+# header compilation, dynamic linking against libkrun.so.1, and context
+# creation/cleanup via the public C API.
+set -eu
+
+WORKDIR="${AUTOPKGTEST_TMP:-$(mktemp -d)}"
+
+# Verify pkg-config resolves libkrun flags and version cleanly.
+pkg-config --exists libkrun
+pkg-config --modversion libkrun
+CFLAGS="$(pkg-config --cflags libkrun)"
+LIBS="$(pkg-config --libs libkrun)"
+
+cat > "$WORKDIR/test_libkrun.c" <<'EOF'
+#include <libkrun.h>
+#include <stdio.h>
+
+int main(void) {
+    /* Initialize logging and create/free a context without launching a VM. */
+    int rc = krun_set_log_level(KRUN_LOG_LEVEL_WARN);
+    if (rc < 0) {
+        fprintf(stderr, "krun_set_log_level failed: %d\n", rc);
+        return 1;
+    }
+
+    int ctx = krun_create_ctx();
+    if (ctx < 0) {
+        fprintf(stderr, "krun_create_ctx failed: %d\n", ctx);
+        return 2;
+    }
+
+    rc = krun_set_vm_config((uint32_t)ctx, 1, 256);
+    if (rc < 0) {
+        fprintf(stderr, "krun_set_vm_config failed: %d\n", rc);
+        return 3;
+    }
+
+    rc = krun_free_ctx((uint32_t)ctx);
+    if (rc < 0) {
+        fprintf(stderr, "krun_free_ctx failed: %d\n", rc);
+        return 4;
+    }
+
+    printf("libkrun smoke test passed (ctx=%d)\n", ctx);
+    return 0;
+}
+EOF
+
+# Build and run the test binary against the installed shared library.
+# shellcheck disable=SC2086
+cc $CFLAGS "$WORKDIR/test_libkrun.c" -o "$WORKDIR/test_libkrun" $LIBS
+"$WORKDIR/test_libkrun"
