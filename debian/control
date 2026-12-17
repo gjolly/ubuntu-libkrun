@@ -6,8 +6,8 @@ Homepage: https://github.com/libkrun/libkrun
 Standards-Version: 4.7.3
 Build-Depends:
  debhelper-compat (= 13),
- cargo,
- rustc,
+ cargo-1.89,
+ rustc-1.89,
  libbz2-dev,
  libkrunfw-dev,
  libzstd-dev,

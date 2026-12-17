@@ -7,6 +7,12 @@ export CARGO_HOME = $(CURDIR)/debian/cargo_home
 export ZSTD_SYS_USE_PKG_CONFIG = 1
 export TIMESYNC = 1
 export CARGO_PROFILE_RELEASE_DEBUG = line-tables-only
+export RUSTC = /usr/bin/rustc-1.89
+# libbz2-dev in noble (1.0.8-5.1) does not ship bzip2.pc; provide a minimal
+# pkg-config file so bzip2-sys links dynamically against system libbz2.
+export PKG_CONFIG_PATH = $(CURDIR)/debian/pkgconfig
+
+CARGO := cargo-1.89
 
 include /usr/share/dpkg/architecture.mk
 include /usr/share/dpkg/pkg-info.mk
@@ -25,7 +31,8 @@ CARGO_VENDOR_DIR := debian/rust-vendor
 	dh $@
 
 override_dh_auto_configure:
-	mkdir -p $(CARGO_HOME)
+	mkdir -p $(CARGO_HOME) debian/pkgconfig
+	printf 'prefix=/usr\nlibdir=/usr/%s\nincludedir=/usr/include\n\nName: bzip2\nDescription: bzip2 compression library\nVersion: 1.0.8\nLibs: -L$${libdir} -lbz2\nCflags: -I$${includedir}\n' "$(LIBDIR)" > debian/pkgconfig/bzip2.pc
 	mkdir -p .cargo
 	if [ -f .cargo/config.toml ] && [ ! -f debian/cargo-config.orig ]; then \
 		cp .cargo/config.toml debian/cargo-config.orig; \
@@ -33,7 +40,7 @@ override_dh_auto_configure:
 	cp debian/cargo-config.toml .cargo/config.toml
 
 override_dh_auto_build:
-	cargo build --release --offline $(CARGO_FEATURES) --package libkrun
+	$(CARGO) build --release --offline $(CARGO_FEATURES) --package libkrun
 	sed -e 's|@prefix@|/usr|' \
 	    -e 's|@libdir@|/usr/$(LIBDIR)|' \
 	    -e 's|@includedir@|/usr/include|' \
@@ -57,11 +64,11 @@ override_dh_auto_install:
 		debian/tmp/usr/$(LIBDIR)/pkgconfig/libkrun.pc
 
 override_dh_auto_clean:
-	cargo clean 2>/dev/null || true
+	$(CARGO) clean 2>/dev/null || true
 	if [ -f debian/cargo-config.orig ]; then \
 		mv debian/cargo-config.orig .cargo/config.toml; \
 	fi
-	rm -rf $(CARGO_HOME) libkrun.pc
+	rm -rf $(CARGO_HOME) debian/pkgconfig libkrun.pc
 
 # dh_clean removes *.orig files (treating them as patch artifacts), but
 # vendored crates ship Cargo.toml.orig and cargo verifies checksums for
